@@ -1,0 +1,11 @@
+# Fichiers compilés
+*.exe
+*.o
+
+# Dossiers temporaires de Code::Blocks
+bin/
+obj/
+
+# Fichiers de configuration utilisateur (optionnel)
+*.layout
+*.depend
