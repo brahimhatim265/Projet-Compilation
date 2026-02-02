@@ -1,24 +1,19 @@
-LANGAGE : C
+LANGAGE : JAVA
 VAR
-  i : ENTIER;
-  somme : ENTIER;
-  // Declaration du tableau de taille 5
-  notes : TABLEAU[5] DE ENTIER; 
+  nombre : ENTIER;
+  resultat : ENTIER;
+
+FONCTION factorielle(n : ENTIER) : ENTIER
 DEBUT
-  // Initialisation des variables
-  somme <- 0;
+  SI n <= 1 ALORS
+    RETOURNER 1;
+  SINON
+    RETOURNER n * factorielle(n - 1);
+  FINSI
+FIN
 
-  // Remplissage du tableau : case[i] = i * 10
-  // Indices de 0 a 4
-  POUR i DE 0 A 4 FAIRE
-     notes[i] <- i * 10;
-  FINPOUR;
-
-  // Calcul de la somme en lisant le tableau
-  POUR i DE 0 A 4 FAIRE
-     somme <- somme + notes[i]; // On ajoute la valeur
-  FINPOUR;
-
-  // Affichage du resultat (0 + 10 + 20 + 30 + 40 = 100)
-  AFFICHER(somme);
+DEBUT
+  AFFICHER(5);
+  resultat <- factorielle(5);
+  AFFICHER(resultat);
 FIN
