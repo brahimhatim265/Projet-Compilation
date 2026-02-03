@@ -21,7 +21,7 @@ typedef enum {
     END_TOKEN,        // FIN
 
     // Types (Regle R4)
-    ENTIER_TOKEN, REEL_TOKEN, BOOLEEN_TOKEN, CARACTERE_TOKEN,
+    ENTIER_TOKEN, REEL_TOKEN, BOOLEEN_TOKEN, CARACTERE_TOKEN,CHAINE_TYPE_TOKEN,
 
     // Valeurs (Atomes R19)
     ID_TOKEN, NUM_TOKEN, CHAINE_TOKEN,
@@ -52,10 +52,11 @@ typedef enum {
     AND_TOKEN, OR_TOKEN, NOT_TOKEN,
 
     EOF_TOKEN, ERREUR_TOKEN,
-    TABLEAU_TOKEN, DE_TOKEN, // Mots-clés
+    TABLEAU_TOKEN, DE_TOKEN, // Mots-clÃ©s
     CROCH_OUV_TOKEN, CROCH_FER_TOKEN, // [ et ]
-    FUNC_TOKEN,     // mot-clé: FONCTION
-    RET_TOKEN       // mot-clé: RETOURNER
+    FUNC_TOKEN,     // mot-clÃ©: FONCTION
+    RET_TOKEN ,       // mot-clÃ©: RETOURNER
+    CAR_VAL_TOKEN
 } CODES_LEX;
 
 // --- VARIABLES GLOBALES ---
@@ -64,9 +65,35 @@ int Car_Cour; // Utilisation de INT pour gerer EOF correctement
 typedef struct { CODES_LEX CODE; char NOM[200]; } TSym_Cour;
 TSym_Cour SYM_COUR;
 
-// Table des symboles simple
-char declaredVars[100][50];
+// --- NOUVELLE TABLE DES SYMBOLES ---
+typedef struct {
+    char nom[50];
+    CODES_LEX type; // On retient si c'est ENTIER_TOKEN, REEL_TOKEN, CHAINE...
+} Variable;
+
+Variable tabVars[200]; // Tableau de structures
 int varCount = 0;
+
+void Ajouter_Variable(char *nom, CODES_LEX type) {
+    strcpy(tabVars[varCount].nom, nom);
+    tabVars[varCount].type = type; // On sauvegarde le type !
+    varCount++;
+}
+
+// Fonction pour rÃ©cupÃ©rer le type d'une variable par son nom
+CODES_LEX Get_Type_Var(char *nom) {
+    for(int i=0; i<varCount; i++) {
+        if(strcasecmp(tabVars[i].nom, nom) == 0) return tabVars[i].type;
+    }
+    return ENTIER_TOKEN; // Par dÃ©faut
+}
+
+// On garde cette fonction pour vÃ©rifier l'existence
+int Variable_Existe(char *nom) {
+    for(int i=0; i<varCount; i++) if(strcasecmp(tabVars[i].nom, nom)==0) return 1;
+    return 0;
+}
+
 
 char declaredFuncs[100][50];
 int funcCount = 0;
@@ -96,14 +123,6 @@ void print_indent() {
     for (int i = 0; i < INDENT; i++) printf("    ");
 }
 
-void Ajouter_Variable(char *nom) {
-    strcpy(declaredVars[varCount++], nom);
-}
-
-int Variable_Existe(char *nom) {
-    for(int i=0; i<varCount; i++) if(strcasecmp(declaredVars[i], nom)==0) return 1;
-    return 0;
-}
 
 // --- 2. SCANNER (ANALYSE LEXICALE) ---
 
@@ -141,7 +160,7 @@ void lire_mot() {
 
     // --- MODIFICATION ICI : Gestion intelligente du A ---
 
-    // Comparaison STRICTE pour "A" (Seul "A" majuscule est le mot-clé)
+    // Comparaison STRICTE pour "A" (Seul "A" majuscule est le mot-clÃ©)
     if (strcmp(mot, "A") == 0) SYM_COUR.CODE = TO_TOKEN;
 
     // Comparaison SOUPLE pour le reste (Peu importe la casse)
@@ -154,6 +173,7 @@ void lire_mot() {
     else if (strcasecmp(mot, "REEL") == 0) SYM_COUR.CODE = REEL_TOKEN;
     else if (strcasecmp(mot, "BOOLEEN") == 0) SYM_COUR.CODE = BOOLEEN_TOKEN;
     else if (strcasecmp(mot, "CARACTERE") == 0) SYM_COUR.CODE = CARACTERE_TOKEN;
+    else if (strcasecmp(mot, "CHAINE") == 0) SYM_COUR.CODE = CHAINE_TYPE_TOKEN;
 
     else if (strcasecmp(mot, "VRAI") == 0) SYM_COUR.CODE = VRAI_TOKEN;
     else if (strcasecmp(mot, "FAUX") == 0) SYM_COUR.CODE = FAUX_TOKEN;
@@ -176,12 +196,8 @@ void lire_mot() {
     else if (strcasecmp(mot, "ET") == 0) SYM_COUR.CODE = AND_TOKEN;
     else if (strcasecmp(mot, "OU") == 0) SYM_COUR.CODE = OR_TOKEN;
     else if (strcasecmp(mot, "NON") == 0) SYM_COUR.CODE = NOT_TOKEN;
-       else if (strcasecmp(mot, "TABLEAU") == 0) SYM_COUR.CODE = TABLEAU_TOKEN;
-    else if (strcasecmp(mot, "DE") == 0) {
-        // Attention : "DE" est déjà utilisé pour la boucle POUR (FROM_TOKEN).
-        // Tu peux réutiliser FROM_TOKEN ou utiliser DE_TOKEN,
-        // mais pour simplifier, disons que "DE" -> DE_TOKEN ici.
-        SYM_COUR.CODE = DE_TOKEN;}
+    else if (strcasecmp(mot, "TABLEAU") == 0) SYM_COUR.CODE = TABLEAU_TOKEN;
+
     else if (strcasecmp(mot, "FONCTION") == 0) SYM_COUR.CODE = FUNC_TOKEN;
     else if (strcasecmp(mot, "RETOURNER") == 0) SYM_COUR.CODE = RET_TOKEN;
 
@@ -221,14 +237,14 @@ void Sym_Suiv() {
             case '*': SYM_COUR.CODE = MULT_TOKEN; Lire_Car(); break;
             case '/':
                     Lire_Car();
-                    if (Car_Cour == '/') { // Détection de commentaire //
+                    if (Car_Cour == '/') { // DÃ©tection de commentaire //
                         while (Car_Cour != '\n' && Car_Cour != EOF) {
                             Lire_Car();
                         }
                         Sym_Suiv(); // On recommence pour trouver le vrai prochain token
                     } else {
-                        // C'était une division
-                        ungetc(Car_Cour, fichier); // On remet le caractère
+                        // C'Ã©tait une division
+                        ungetc(Car_Cour, fichier); // On remet le caractÃ¨re
                         SYM_COUR.CODE = DIV_TOKEN;
                     }
                     break;
@@ -254,6 +270,17 @@ void Sym_Suiv() {
             case EOF: SYM_COUR.CODE = EOF_TOKEN; break;
             case '[': SYM_COUR.CODE = CROCH_OUV_TOKEN; Lire_Car(); break;
             case ']': SYM_COUR.CODE = CROCH_FER_TOKEN; Lire_Car(); break;
+
+             case '\'':
+                    Lire_Car(); // Lit le caractÃ¨re
+                    char c = Car_Cour;
+                    Lire_Car(); // Lit l'apostrophe fermante '
+
+                    // On stocke "'A'" dans le nom pour l'imprimer tel quel
+                    sprintf(SYM_COUR.NOM, "'%c'", c);
+                    SYM_COUR.CODE = CAR_VAL_TOKEN;
+                    Lire_Car(); // PrÃ©pare le prochain
+                    break;
             default: SYM_COUR.CODE = ERREUR_TOKEN; Lire_Car();
         }
     }
@@ -275,7 +302,7 @@ void Test_Symbole(CODES_LEX code) {
 // --- 3. PARSEUR ET GENERATEUR (GRAMMAIRE LL(1)) ---
 
 // R19: Facteur -> ID | NUM | CHAINE | VRAI | FAUX | ( Expression )
-// R22, R23: Liste paramètres appel (a, b+2, 5)
+// R22, R23: Liste paramÃ¨tres appel (a, b+2, 5)
 void ListeParams() {
     Expression();
     while (SYM_COUR.CODE == VIR_TOKEN) {
@@ -287,33 +314,38 @@ void ListeParams() {
 
 // R20, R21: Facteur avec Factorisation
 // R20, R21: Facteur avec Factorisation COMPLETE
+// R20, R21: Facteur avec Factorisation COMPLETE et SURETE
 void Facteur() {
-    // 1. Identifiants (Variables, Tableaux, Appels de fonctions)
+    // 1. Identifiants
     if (SYM_COUR.CODE == ID_TOKEN) {
         char nom[50];
         strcpy(nom, SYM_COUR.NOM);
-        Test_Symbole(ID_TOKEN);
 
-        // --- FACTORISATION LL(1) ICI ---
+        // On regarde si c'est un appel de fonction ou un tableau SANS avancer tout de suite
+        // SAUF si on est sÃ»r que c'est une variable simple
 
-        // CAS 1 : Appel de Fonction -> nom(...)
-        if (SYM_COUR.CODE == PO_TOKEN) {
+        // Pour faire simple et robuste : on regarde le token SUIVANT en trichant un peu
+        // ou on utilise la logique standard :
+
+        Test_Symbole(ID_TOKEN); // On mange le nom (ex: "resultat")
+        // Maintenant SYM_COUR est le token suivant (ex: ')' ou '[')
+
+        if (SYM_COUR.CODE == PO_TOKEN) { // C'Ã©tait une fonction : nom(...)
              printf("%s(", nom);
              Test_Symbole(PO_TOKEN);
              if (SYM_COUR.CODE != PF_TOKEN) ListeParams();
              printf(")");
              Test_Symbole(PF_TOKEN);
         }
-        // CAS 2 : Tableau -> nom[...]
-        else if (SYM_COUR.CODE == CROCH_OUV_TOKEN) {
+        else if (SYM_COUR.CODE == CROCH_OUV_TOKEN) { // C'Ã©tait un tableau : nom[...]
             printf("%s[", nom);
             Test_Symbole(CROCH_OUV_TOKEN);
             Expression();
             printf("]");
             Test_Symbole(CROCH_FER_TOKEN);
         }
-        // CAS 3 : Variable simple -> nom
         else {
+            // C'Ã©tait juste une variable
             printf("%s", nom);
         }
     }
@@ -322,36 +354,38 @@ void Facteur() {
         printf("%s", SYM_COUR.NOM);
         Test_Symbole(NUM_TOKEN);
     }
-    // 3. Chaînes de caractères
+    // 3. ChaÃ®nes
     else if (SYM_COUR.CODE == CHAINE_TOKEN) {
         printf("\"%s\"", SYM_COUR.NOM);
         Test_Symbole(CHAINE_TOKEN);
     }
-    // 4. Booléen VRAI
+    // 4. CaractÃ¨res
+    else if (SYM_COUR.CODE == CAR_VAL_TOKEN) {
+        printf("%s", SYM_COUR.NOM);
+        Test_Symbole(CAR_VAL_TOKEN);
+    }
+    // 5. BoolÃ©ens
     else if (SYM_COUR.CODE == VRAI_TOKEN) {
-        if (LANGUE_CIBLE == LANG_PYTHON) printf("True");
-        else printf("1"); // C et Java (simplifié)
+        printf(LANGUE_CIBLE == LANG_PYTHON ? "True" : "1");
         Test_Symbole(VRAI_TOKEN);
     }
-    // 5. Booléen FAUX
     else if (SYM_COUR.CODE == FAUX_TOKEN) {
-        if (LANGUE_CIBLE == LANG_PYTHON) printf("False");
-        else printf("0");
+        printf(LANGUE_CIBLE == LANG_PYTHON ? "False" : "0");
         Test_Symbole(FAUX_TOKEN);
     }
-    // 6. Signe Moins (Nombres négatifs : -5)
-    else if (SYM_COUR.CODE == MOINS_TOKEN) {
-        printf("-");
-        Test_Symbole(MOINS_TOKEN);
-        Facteur(); // Récursif
-    }
-    // 7. Parenthèses ( Expression )
+    // 6. ParenthÃ¨ses
     else if (SYM_COUR.CODE == PO_TOKEN) {
         printf("(");
         Test_Symbole(PO_TOKEN);
         Expression();
         printf(")");
         Test_Symbole(PF_TOKEN);
+    }
+    // 7. Moins
+    else if (SYM_COUR.CODE == MOINS_TOKEN) {
+        printf("-");
+        Test_Symbole(MOINS_TOKEN);
+        Facteur();
     }
 }
 // R17, R18: Terme (Multiplication, Division)
@@ -428,29 +462,35 @@ void Arguments() {
     if (SYM_COUR.CODE == ID_TOKEN) {
         char argNom[50];
         strcpy(argNom, SYM_COUR.NOM);
-
-        // On ajoute l'argument comme une variable locale pour qu'il soit reconnu dans le corps
-        Ajouter_Variable(argNom);
-
         Test_Symbole(ID_TOKEN);
-        Test_Symbole(COLON_TOKEN); // :
+        Test_Symbole(COLON_TOKEN);
 
-        // Gestion du Type pour l'affichage C/Java/Python
         CODES_LEX type = SYM_COUR.CODE;
-        Sym_Suiv(); // On consomme le type (ENTIER/REEL...)
+        Sym_Suiv();
+        Ajouter_Variable(argNom, type);
 
-        // Génération Code Argument
+        // GÃ©nÃ©ration Code Argument
         if (LANGUE_CIBLE == LANG_C || LANGUE_CIBLE == LANG_JAVA) {
              if (type == ENTIER_TOKEN) printf("int %s", argNom);
              else if (type == REEL_TOKEN) {
                  if(LANGUE_CIBLE==LANG_C) printf("float %s", argNom);
                  else printf("double %s", argNom);
              }
+             else if (type == BOOLEEN_TOKEN) {
+                 if(LANGUE_CIBLE==LANG_C) printf("int %s", argNom);
+                 else printf("boolean %s", argNom);
+             }
+             else if (type == CARACTERE_TOKEN) printf("char %s", argNom);
+
+             // --- AJOUT POUR CHAINE ---
+             else if (type == CHAINE_TYPE_TOKEN) {
+                 if(LANGUE_CIBLE==LANG_C) printf("char * %s", argNom); // Pointeur en C pour les args
+                 else printf("String %s", argNom); // String en Java
+             }
         } else { // Python
             printf("%s", argNom);
         }
 
-        // Suite des arguments
         if (SYM_COUR.CODE == VIR_TOKEN) {
             printf(", ");
             Test_Symbole(VIR_TOKEN);
@@ -461,13 +501,13 @@ void Arguments() {
 
 // Fonction magique pour trouver le type de retour avant de l'atteindre
 // Fonction magique pour trouver le type de retour avant de l'atteindre (Version Robuste)
-// Fonction magique pour trouver le type de retour avant de l'atteindre (Version Corrigée)
+// Fonction magique pour trouver le type de retour avant de l'atteindre (Version CorrigÃ©e)
 CODES_LEX Deviner_Type_Retour() {
     long position_sauvegarde = ftell(fichier); // Sauvegarde position fichier
-    int car_sauvegarde = Car_Cour;             // Sauvegarde caractère en mémoire
+    int car_sauvegarde = Car_Cour;             // Sauvegarde caractÃ¨re en mÃ©moire
 
-    // Si Car_Cour est déjà un caractère lu qui n'est pas encore traité par Sym_Suiv completement,
-    // on doit reculer de 1 car fgetc a déjà avancé.
+    // Si Car_Cour est dÃ©jÃ  un caractÃ¨re lu qui n'est pas encore traitÃ© par Sym_Suiv completement,
+    // on doit reculer de 1 car fgetc a dÃ©jÃ  avancÃ©.
     // Cependant, dans ton architecture, Car_Cour est le "lookahead".
     // La position ftell est APRES Car_Cour.
     // Donc si on restaure ftell, on doit restaurer Car_Cour.
@@ -477,7 +517,7 @@ CODES_LEX Deviner_Type_Retour() {
     char mot[100];
     int found = 0;
 
-    // Lecture anticipée
+    // Lecture anticipÃ©e
     // On commence par ignorer le reste de la ligne courante ou des espaces si besoin
     while ((c = fgetc(fichier)) != EOF) {
         if (c == '(') p_count++;
@@ -485,9 +525,9 @@ CODES_LEX Deviner_Type_Retour() {
             p_count--;
         }
         else if (c == ':' && p_count <= 0) {
-            // On a trouvé le ':'
+            // On a trouvÃ© le ':'
             found = 1;
-            // On saute les espaces après le ':'
+            // On saute les espaces aprÃ¨s le ':'
             while(isspace(c = fgetc(fichier)));
 
             // On lit le type
@@ -498,16 +538,16 @@ CODES_LEX Deviner_Type_Retour() {
             break;
         }
         else if (c == '\n') {
-             // Sécurité : ne pas aller trop loin
+             // SÃ©curitÃ© : ne pas aller trop loin
              if (p_count <= 0 && found == 0) break;
         }
     }
 
     // --- RESTAURATION CRITIQUE ---
-    fseek(fichier, position_sauvegarde, SEEK_SET); // Revient exactement au départ
-    Car_Cour = car_sauvegarde; // Restaure le caractère en cours
+    fseek(fichier, position_sauvegarde, SEEK_SET); // Revient exactement au dÃ©part
+    Car_Cour = car_sauvegarde; // Restaure le caractÃ¨re en cours
 
-    // Pas besoin de Lire_Car() ici car Car_Cour est restauré manuellement
+    // Pas besoin de Lire_Car() ici car Car_Cour est restaurÃ© manuellement
     // et fseek a remis le curseur pour le prochain fgetc.
 
     if (found) {
@@ -517,10 +557,10 @@ CODES_LEX Deviner_Type_Retour() {
         if (strcasecmp(mot, "CARACTERE") == 0) return CARACTERE_TOKEN;
     }
 
-    return ENTIER_TOKEN; // Valeur par défaut
+    return ENTIER_TOKEN; // Valeur par dÃ©faut
 }
 
-// R3: Une Fonction Unique (Version Corrigée pour Type Retour C)
+// R3: Une Fonction Unique (Version CorrigÃ©e pour Type Retour C)
 void UneFonction() {
     Test_Symbole(FUNC_TOKEN); // "FONCTION"
 
@@ -537,7 +577,7 @@ void UneFonction() {
     }
     // -----------------------------------
 
-    // En-tête selon le langage
+    // En-tÃªte selon le langage
     if (LANGUE_CIBLE == LANG_PYTHON) {
         printf("def %s(", nomFonc);
     }
@@ -547,7 +587,7 @@ void UneFonction() {
         else if (typeRetour == BOOLEEN_TOKEN) printf("boolean ");
         else if (typeRetour == CARACTERE_TOKEN) printf("char ");
         else if (typeRetour == ENTIER_TOKEN) printf("int ");
-        else printf("void "); // Si pas de type trouvé
+        else printf("void "); // Si pas de type trouvÃ©
         printf("%s(", nomFonc);
     }
     else { // LANGUE_CIBLE == LANG_C
@@ -555,22 +595,22 @@ void UneFonction() {
         else if (typeRetour == BOOLEEN_TOKEN) printf("int "); // Pas de bool natif strict en vieux C
         else if (typeRetour == CARACTERE_TOKEN) printf("char ");
         else if (typeRetour == ENTIER_TOKEN) printf("int ");
-        else printf("void "); // Procédure
+        else printf("void "); // ProcÃ©dure
         printf("%s(", nomFonc);
     }
 
     // Le reste ne change pas, on continue l'analyse normale
     // Le parser va re-lire les arguments normalement
 
-    // Note: Test_Symbole(PO_TOKEN) a déjà été fait ou doit l'être ?
-    // Dans ton code précédent tu appelais PO_TOKEN après.
+    // Note: Test_Symbole(PO_TOKEN) a dÃ©jÃ  Ã©tÃ© fait ou doit l'Ãªtre ?
+    // Dans ton code prÃ©cÃ©dent tu appelais PO_TOKEN aprÃ¨s.
 
     Test_Symbole(PO_TOKEN);
     Arguments();
     Test_Symbole(PF_TOKEN);
 
     Test_Symbole(COLON_TOKEN); // :
-    Sym_Suiv(); // On consomme le type de retour (ENTIER/REEL) car on l'a déjà géré manuellement
+    Sym_Suiv(); // On consomme le type de retour (ENTIER/REEL) car on l'a dÃ©jÃ  gÃ©rÃ© manuellement
 
     if (LANGUE_CIBLE == LANG_PYTHON) printf("):\n");
     else printf(") {\n");
@@ -612,136 +652,147 @@ void Instruction() {
         strcpy(nom, SYM_COUR.NOM);
         Test_Symbole(ID_TOKEN);
 
-        // --- LOOKAHEAD (Regarder le token suivant) ---
-
-        // Cas 1 : Appel de Procédure -> macommande(10);
+        // ========================================
+        // CAS 1 : APPEL DE FONCTION/PROCÃ‰DURE
+        // ========================================
         if (SYM_COUR.CODE == PO_TOKEN) {
             printf("%s(", nom);
             Test_Symbole(PO_TOKEN);
             if (SYM_COUR.CODE != PF_TOKEN) ListeParams();
             printf(")");
             Test_Symbole(PF_TOKEN);
-            if (LANGUE_CIBLE != LANG_PYTHON) printf(";\n"); else printf("\n");
+            if (LANGUE_CIBLE != LANG_PYTHON) printf(";\n");
+            else printf("\n");
         }
-        // Cas 2 : Affectation Variable ou Tableau
+        // ========================================
+        // CAS 2 : AFFECTATION
+        // ========================================
         else {
-            printf("%s", nom);
+            CODES_LEX type_var = Get_Type_Var(nom);
 
-            // Si c'est un tableau tab[i]
+            // CAS 2A : Affectation Tableau tab[i] <- valeur
             if (SYM_COUR.CODE == CROCH_OUV_TOKEN) {
-                printf("[");
+                printf("%s[", nom);
                 Test_Symbole(CROCH_OUV_TOKEN);
                 Expression();
                 printf("]");
                 Test_Symbole(CROCH_FER_TOKEN);
+                Test_Symbole(AFF_TOKEN);
+                printf(" = ");
+                Expression();
+            }
+            // CAS 2B : Affectation ChaÃ®ne en C â†’ strcpy
+            else if (LANGUE_CIBLE == LANG_C && type_var == CHAINE_TYPE_TOKEN) {
+                Test_Symbole(AFF_TOKEN);
+                printf("strcpy(%s, ", nom);
+                Expression();
+                printf(")");
+            }
+            // CAS 2C : Affectation Normale
+            else {
+                printf("%s", nom);
+                Test_Symbole(AFF_TOKEN);
+                printf(" = ");
+                Expression();
             }
 
-            Test_Symbole(AFF_TOKEN); // <-
-            printf(" = ");
-            Expression();
-            if (LANGUE_CIBLE != LANG_PYTHON) printf(";\n"); else printf("\n");
+            if (LANGUE_CIBLE != LANG_PYTHON) printf(";\n");
+            else printf("\n");
         }
     }
-
-    // --- NOUVEAU : RETOURNER ---
     else if (SYM_COUR.CODE == RET_TOKEN) {
         Test_Symbole(RET_TOKEN);
         printf("return ");
         Expression();
         if (LANGUE_CIBLE != LANG_PYTHON) printf(";\n"); else printf("\n");
     }
-
-    // AFFICHER (Expression)
     else if (SYM_COUR.CODE == WRITE_TOKEN) {
-        Test_Symbole(WRITE_TOKEN); Test_Symbole(PO_TOKEN);
+        Test_Symbole(WRITE_TOKEN);
+        Test_Symbole(PO_TOKEN);
+
+        char format[10] = "%d\\n";
+
+        if (LANGUE_CIBLE == LANG_C) {
+            if (SYM_COUR.CODE == CHAINE_TOKEN) strcpy(format, "%s\\n");
+            else if (SYM_COUR.CODE == CAR_VAL_TOKEN) strcpy(format, "%c\\n");
+            else if (SYM_COUR.CODE == NUM_TOKEN && strchr(SYM_COUR.NOM, '.')) strcpy(format, "%f\\n");
+            else if (SYM_COUR.CODE == ID_TOKEN) {
+                CODES_LEX type = Get_Type_Var(SYM_COUR.NOM);
+                if (type == CHAINE_TYPE_TOKEN) strcpy(format, "%s\\n");
+                else if (type == CARACTERE_TOKEN) strcpy(format, "%c\\n");
+                else if (type == REEL_TOKEN) strcpy(format, "%f\\n");
+            }
+        }
 
         if (LANGUE_CIBLE == LANG_PYTHON) printf("print(");
         else if (LANGUE_CIBLE == LANG_JAVA) printf("System.out.println(");
-        else printf("printf(\"%%d\\n\", ");
+        else printf("printf(\"%s\", ", format);
 
         Expression();
+        Test_Symbole(PF_TOKEN);
 
         if (LANGUE_CIBLE == LANG_PYTHON) printf(")\n");
         else printf(");\n");
-        Test_Symbole(PF_TOKEN);
     }
-
-    // LIRE (ID)
     else if (SYM_COUR.CODE == READ_TOKEN) {
         Test_Symbole(READ_TOKEN); Test_Symbole(PO_TOKEN);
         char nom[50]; strcpy(nom, SYM_COUR.NOM);
-        if(!Variable_Existe(nom)) { printf("Erreur: Variable '%s' non declaree pour LIRE\n", nom); system("pause"); exit(1); }
+        if(!Variable_Existe(nom)) { printf("Erreur var\n"); exit(1); }
+        CODES_LEX typeVar = Get_Type_Var(nom);
         Test_Symbole(ID_TOKEN); Test_Symbole(PF_TOKEN);
-
-        if (LANGUE_CIBLE == LANG_PYTHON) printf("%s = int(input())\n", nom);
-        else if (LANGUE_CIBLE == LANG_JAVA) printf("%s = scanner.nextInt();\n", nom);
-        else printf("scanf(\"%%d\", &%s);\n", nom);
+        if (LANGUE_CIBLE == LANG_PYTHON) printf("%s = input()\n", nom);
+        else if (LANGUE_CIBLE == LANG_JAVA) printf("%s = scanner.next();\n", nom);
+        else {
+            if (typeVar == REEL_TOKEN) printf("scanf(\"%%f\", &%s);\n", nom);
+            else if (typeVar == CHAINE_TYPE_TOKEN) printf("scanf(\"%%s\", %s);\n", nom);
+            else printf("scanf(\"%%d\", &%s);\n", nom);
+        }
     }
-
-    // SI ... ALORS ... SINON ... FINSI
     else if (SYM_COUR.CODE == IF_TOKEN) {
-        Test_Symbole(IF_TOKEN);
-        printf("if (");
-        if (LANGUE_CIBLE == LANG_PYTHON) printf("");
-        Expression();
-
-        if(LANGUE_CIBLE == LANG_PYTHON) printf("):\n"); else printf(") {\n");
-
-        Test_Symbole(THEN_TOKEN);
-        INDENT++; Instructions(); INDENT--;
-
+        Test_Symbole(IF_TOKEN); printf("if ("); if(LANGUE_CIBLE==LANG_PYTHON) printf(""); Expression();
+        printf(LANGUE_CIBLE==LANG_PYTHON? "):\n" : ") {\n");
+        Test_Symbole(THEN_TOKEN); INDENT++; Instructions(); INDENT--;
         if (SYM_COUR.CODE == ELSE_TOKEN) {
-            Test_Symbole(ELSE_TOKEN);
-            print_indent();
-            if(LANGUE_CIBLE == LANG_PYTHON) printf("else:\n"); else printf("} else {\n");
+            Test_Symbole(ELSE_TOKEN); print_indent();
+            printf(LANGUE_CIBLE==LANG_PYTHON? "else:\n" : "} else {\n");
             INDENT++; Instructions(); INDENT--;
         }
-        Test_Symbole(ENDIF_TOKEN);
-        if(LANGUE_CIBLE != LANG_PYTHON) { print_indent(); printf("}\n"); }
+        Test_Symbole(ENDIF_TOKEN); if(LANGUE_CIBLE!=LANG_PYTHON) { print_indent(); printf("}\n"); }
     }
-
-    // TANTQUE ... FAIRE ... FINTQ
     else if (SYM_COUR.CODE == WHILE_TOKEN) {
-        Test_Symbole(WHILE_TOKEN);
-        printf("while (");
-        Expression();
-        if(LANGUE_CIBLE == LANG_PYTHON) printf("):\n"); else printf(") {\n");
-
-        Test_Symbole(DO_TOKEN);
-        INDENT++; Instructions(); INDENT--;
-
-        Test_Symbole(ENDWHILE_TOKEN);
-        if(LANGUE_CIBLE != LANG_PYTHON) { print_indent(); printf("}\n"); }
+        Test_Symbole(WHILE_TOKEN); printf("while ("); Expression();
+        printf(LANGUE_CIBLE==LANG_PYTHON? "):\n" : ") {\n");
+        Test_Symbole(DO_TOKEN); INDENT++; Instructions(); INDENT--;
+        Test_Symbole(ENDWHILE_TOKEN); if(LANGUE_CIBLE!=LANG_PYTHON) { print_indent(); printf("}\n"); }
     }
-
-    // POUR ID DE Deb A Fin FAIRE ... FINPOUR
     else if (SYM_COUR.CODE == FOR_TOKEN) {
         Test_Symbole(FOR_TOKEN);
-        char loopVar[50]; strcpy(loopVar, SYM_COUR.NOM);
+        char v[50];
+        strcpy(v, SYM_COUR.NOM);
         Test_Symbole(ID_TOKEN);
-        Test_Symbole(FROM_TOKEN); // DE
+        Test_Symbole(FROM_TOKEN);
 
-        if (LANGUE_CIBLE == LANG_PYTHON) printf("for %s in range(", loopVar);
-        else printf("for (%s = ", loopVar);
+        if(LANGUE_CIBLE==LANG_PYTHON) printf("for %s in range(", v);
+        else printf("for (%s=", v);
 
-        Expression(); // Debut
+        Expression();
+        Test_Symbole(TO_TOKEN);
 
-        // ICI : On remet la vérification standard du Token A
-        Test_Symbole(TO_TOKEN); // A
+        if(LANGUE_CIBLE==LANG_PYTHON) printf(", ");
+        else printf("; %s<=", v);
 
-        if (LANGUE_CIBLE == LANG_PYTHON) printf(", ");
-        else printf("; %s <= ", loopVar);
+        Expression();
 
-        Expression(); // Fin
+        if(LANGUE_CIBLE==LANG_PYTHON) printf("+1):\n");
+        else printf("; %s++) {\n", v);
 
-        if (LANGUE_CIBLE == LANG_PYTHON) printf(" + 1):\n");
-        else printf("; %s++) {\n", loopVar);
-
-        Test_Symbole(DO_TOKEN); // FAIRE
-        INDENT++; Instructions(); INDENT--;
+        Test_Symbole(DO_TOKEN);
+        INDENT++;
+        Instructions();
+        INDENT--;
 
         Test_Symbole(ENDFOR_TOKEN);
-        if(LANGUE_CIBLE != LANG_PYTHON) { print_indent(); printf("}\n"); }
+        if(LANGUE_CIBLE!=LANG_PYTHON) { print_indent(); printf("}\n"); }
     }
 }
 
@@ -774,16 +825,16 @@ void Declarations() {
 
             Test_Symbole(CROCH_FER_TOKEN); // ]
 
-            if(SYM_COUR.CODE == DE_TOKEN || SYM_COUR.CODE == FROM_TOKEN) Sym_Suiv();
+            if(SYM_COUR.CODE == FROM_TOKEN) Sym_Suiv();
             else { printf("Erreur: Attendu DE\n"); exit(1); }
 
             CODES_LEX type = SYM_COUR.CODE;
             Sym_Suiv(); // On mange le TYPE
 
-            Ajouter_Variable(nom);
+            Ajouter_Variable(nom, type);
 
             print_indent();
-            // Génération Code Tableau
+            // GÃ©nÃ©ration Code Tableau
             if (LANGUE_CIBLE == LANG_C) {
                 if (type == ENTIER_TOKEN) printf("int %s[%s];\n", nom, taille);
                 else if (type == REEL_TOKEN) printf("float %s[%s];\n", nom, taille);
@@ -803,37 +854,40 @@ void Declarations() {
 
             // Verification Type
             if(type == ENTIER_TOKEN || type == REEL_TOKEN ||
-               type == BOOLEEN_TOKEN || type == CARACTERE_TOKEN) {
+               type == BOOLEEN_TOKEN || type == CARACTERE_TOKEN  || type == CHAINE_TYPE_TOKEN) {
                 Sym_Suiv();
             } else {
                 printf("Erreur: Type attendu\n");
                 system("pause"); exit(1);
             }
 
-            Ajouter_Variable(nom);
+            Ajouter_Variable(nom, type);
 
             print_indent();
             // Generation Code Variable Simple
             if (LANGUE_CIBLE == LANG_C) {
                 if (type == ENTIER_TOKEN) printf("int %s;\n", nom);
+                else if (type == CHAINE_TYPE_TOKEN) printf("char %s[100];\n", nom);
                 else if (type == REEL_TOKEN) printf("float %s;\n", nom);
                 else if (type == BOOLEEN_TOKEN) printf("int %s;\n", nom);
                 else if (type == CARACTERE_TOKEN) printf("char %s;\n", nom);
             } else if (LANGUE_CIBLE == LANG_JAVA) {
                 if (type == ENTIER_TOKEN) printf("int %s;\n", nom);
+                else if (type == CHAINE_TYPE_TOKEN) printf("String %s;\n", nom);
                 else if (type == REEL_TOKEN) printf("double %s;\n", nom);
                 else if (type == BOOLEEN_TOKEN) printf("boolean %s;\n", nom);
                 else if (type == CARACTERE_TOKEN) printf("char %s;\n", nom);
             } else { // Python
                 if (type == ENTIER_TOKEN) printf("%s = 0\n", nom);
+                else if (type == CHAINE_TYPE_TOKEN) printf("%s = \"\"\n", nom);
                 else if (type == REEL_TOKEN) printf("%s = 0.0\n", nom);
                 else if (type == BOOLEEN_TOKEN) printf("%s = False\n", nom);
                 else if (type == CARACTERE_TOKEN) printf("%s = \"\"\n", nom);
             }
         } // Fin du ELSE
 
-        // IMPORTANT : Le point-virgule doit être testé ICI,
-        // après le if/else, pour marcher dans les deux cas.
+        // IMPORTANT : Le point-virgule doit Ãªtre testÃ© ICI,
+        // aprÃ¨s le if/else, pour marcher dans les deux cas.
         Test_Symbole(PV_TOKEN);
 
     } // Fin du WHILE
@@ -843,7 +897,7 @@ void Programme() {
     Test_Symbole(PROGRAM_TOKEN);
     Test_Symbole(COLON_TOKEN);
 
-    // Gestion choix langage (inchangé)
+    // Gestion choix langage (inchangÃ©)
     if (SYM_COUR.CODE == ID_TOKEN) {
         // ... ton code de detection C/JAVA/PYTHON ...
         char choixLangue[50];
@@ -854,8 +908,15 @@ void Programme() {
         Test_Symbole(ID_TOKEN);
     }
 
-    // En-têtes (Includes / Imports)
-    if (LANGUE_CIBLE == LANG_C) printf("#include <stdio.h>\n#include <stdlib.h>\n\n");
+    // En-tÃªtes (Includes / Imports)
+     // En-tÃªtes (Includes / Imports)
+    if (LANGUE_CIBLE == LANG_C) {
+        printf("#include <stdio.h>\n#include <stdlib.h>\n");
+        printf("#include <string.h>\n\n"); // On garde string.h pour strcpy
+    }
+
+
+
     else if (LANGUE_CIBLE == LANG_JAVA) printf("import java.util.Scanner;\npublic class Output {\n");
 
     // 1. Variables Globales
@@ -908,7 +969,7 @@ int main() {
     printf("\n\n--- COMPILATION REUSSIE ---\n");
     fclose(fichier);
 
-    // IMPORTANT : Empêche la console de se fermer
+    // IMPORTANT : EmpÃªche la console de se fermer
     system("pause");
     return 0;
 }
