@@ -1,11 +1,20 @@
 LANGAGE : C
+
 VAR
-  rayon : REEL;
-  surface : REEL;
-  pi : REEL;
+  nombre : ENTIER;
+  resultat : ENTIER;
+
+FONCTION factorielle(n : ENTIER) : ENTIER
 DEBUT
-  pi <- 3.14;
-  rayon <- 10.0;
-  surface <- rayon * rayon * pi;
-  AFFICHER(surface);
+  SI n <= 1 ALORS
+    RETOURNER 1;
+  SINON
+    RETOURNER n * factorielle(n - 1);
+  FINSI
+FIN
+
+DEBUT
+  AFFICHER(5);
+  resultat <- factorielle(5);
+  AFFICHER(resultat);
 FIN

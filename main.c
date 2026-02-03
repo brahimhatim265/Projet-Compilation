@@ -94,9 +94,19 @@ int Variable_Existe(char *nom) {
     return 0;
 }
 
-
 char declaredFuncs[100][50];
 int funcCount = 0;
+
+// Vérifie si une fonction a été déclarée
+int Fonction_Existe(char *nom) {
+    for(int i=0; i<funcCount; i++) {
+        if(strcasecmp(declaredFuncs[i], nom) == 0) return 1;
+    }
+    return 0;
+}
+
+
+
 
 void Ajouter_Fonction(char *nom) {
     strcpy(declaredFuncs[funcCount++], nom);
@@ -320,73 +330,53 @@ void Facteur() {
     if (SYM_COUR.CODE == ID_TOKEN) {
         char nom[50];
         strcpy(nom, SYM_COUR.NOM);
+        Test_Symbole(ID_TOKEN); // On avance pour voir ce qu'il y a après
 
-        // On regarde si c'est un appel de fonction ou un tableau SANS avancer tout de suite
-        // SAUF si on est sûr que c'est une variable simple
+        // CAS 1 : C'est un Appel de Fonction -> nom(...)
+        if (SYM_COUR.CODE == PO_TOKEN) {
+             // Vérification Sémantique : Est-ce que la fonction existe ?
+             if (!Fonction_Existe(nom)) {
+                 printf("\nERREUR Semantique Ligne %d: Fonction '%s' inconnue !\n", NUM_LIGNE, nom);
+                 exit(1);
+             }
 
-        // Pour faire simple et robuste : on regarde le token SUIVANT en trichant un peu
-        // ou on utilise la logique standard :
-
-        Test_Symbole(ID_TOKEN); // On mange le nom (ex: "resultat")
-        // Maintenant SYM_COUR est le token suivant (ex: ')' ou '[')
-
-        if (SYM_COUR.CODE == PO_TOKEN) { // C'était une fonction : nom(...)
              printf("%s(", nom);
              Test_Symbole(PO_TOKEN);
              if (SYM_COUR.CODE != PF_TOKEN) ListeParams();
              printf(")");
              Test_Symbole(PF_TOKEN);
         }
-        else if (SYM_COUR.CODE == CROCH_OUV_TOKEN) { // C'était un tableau : nom[...]
-            printf("%s[", nom);
-            Test_Symbole(CROCH_OUV_TOKEN);
-            Expression();
-            printf("]");
-            Test_Symbole(CROCH_FER_TOKEN);
-        }
+        // CAS 2 : C'est une Variable (Tableau ou Simple)
         else {
-            // C'était juste une variable
-            printf("%s", nom);
+            // --- AJOUT IMPORTANT ICI ---
+            // Si ce n'est pas une fonction, c'est forcément une variable.
+            // Elle DOIT exister.
+            if (!Variable_Existe(nom)) {
+                printf("\nERREUR Semantique Ligne %d: Variable '%s' non declaree !\n", NUM_LIGNE, nom);
+                exit(1);
+            }
+            // ---------------------------
+
+            if (SYM_COUR.CODE == CROCH_OUV_TOKEN) { // Tableau
+                printf("%s[", nom);
+                Test_Symbole(CROCH_OUV_TOKEN);
+                Expression();
+                printf("]");
+                Test_Symbole(CROCH_FER_TOKEN);
+            }
+            else { // Variable simple
+                printf("%s", nom);
+            }
         }
     }
-    // 2. Nombres
-    else if (SYM_COUR.CODE == NUM_TOKEN) {
-        printf("%s", SYM_COUR.NOM);
-        Test_Symbole(NUM_TOKEN);
-    }
-    // 3. Chaînes
-    else if (SYM_COUR.CODE == CHAINE_TOKEN) {
-        printf("\"%s\"", SYM_COUR.NOM);
-        Test_Symbole(CHAINE_TOKEN);
-    }
-    // 4. Caractères
-    else if (SYM_COUR.CODE == CAR_VAL_TOKEN) {
-        printf("%s", SYM_COUR.NOM);
-        Test_Symbole(CAR_VAL_TOKEN);
-    }
-    // 5. Booléens
-    else if (SYM_COUR.CODE == VRAI_TOKEN) {
-        printf(LANGUE_CIBLE == LANG_PYTHON ? "True" : "1");
-        Test_Symbole(VRAI_TOKEN);
-    }
-    else if (SYM_COUR.CODE == FAUX_TOKEN) {
-        printf(LANGUE_CIBLE == LANG_PYTHON ? "False" : "0");
-        Test_Symbole(FAUX_TOKEN);
-    }
-    // 6. Parenthèses
-    else if (SYM_COUR.CODE == PO_TOKEN) {
-        printf("(");
-        Test_Symbole(PO_TOKEN);
-        Expression();
-        printf(")");
-        Test_Symbole(PF_TOKEN);
-    }
-    // 7. Moins
-    else if (SYM_COUR.CODE == MOINS_TOKEN) {
-        printf("-");
-        Test_Symbole(MOINS_TOKEN);
-        Facteur();
-    }
+    // ... (Le reste de la fonction : NUM_TOKEN, CHAINE, etc. ne change pas) ...
+    else if (SYM_COUR.CODE == NUM_TOKEN) { printf("%s", SYM_COUR.NOM); Test_Symbole(NUM_TOKEN); }
+    else if (SYM_COUR.CODE == CHAINE_TOKEN) { printf("\"%s\"", SYM_COUR.NOM); Test_Symbole(CHAINE_TOKEN); }
+    else if (SYM_COUR.CODE == CAR_VAL_TOKEN) { printf("%s", SYM_COUR.NOM); Test_Symbole(CAR_VAL_TOKEN); }
+    else if (SYM_COUR.CODE == VRAI_TOKEN) { printf(LANGUE_CIBLE==LANG_PYTHON?"True":"1"); Test_Symbole(VRAI_TOKEN); }
+    else if (SYM_COUR.CODE == FAUX_TOKEN) { printf(LANGUE_CIBLE==LANG_PYTHON?"False":"0"); Test_Symbole(FAUX_TOKEN); }
+    else if (SYM_COUR.CODE == MOINS_TOKEN) { printf("-"); Test_Symbole(MOINS_TOKEN); Facteur(); }
+    else if (SYM_COUR.CODE == PO_TOKEN) { printf("("); Test_Symbole(PO_TOKEN); Expression(); printf(")"); Test_Symbole(PF_TOKEN); }
 }
 // R17, R18: Terme (Multiplication, Division)
 void Terme() {
@@ -656,6 +646,10 @@ void Instruction() {
         // CAS 1 : APPEL DE FONCTION/PROCÉDURE
         // ========================================
         if (SYM_COUR.CODE == PO_TOKEN) {
+            if (!Fonction_Existe(nom)) {
+                 printf("\nERREUR Semantique Ligne %d: Fonction '%s' inconnue !\n", NUM_LIGNE, nom);
+                 exit(1);
+             }
             printf("%s(", nom);
             Test_Symbole(PO_TOKEN);
             if (SYM_COUR.CODE != PF_TOKEN) ListeParams();
@@ -668,6 +662,10 @@ void Instruction() {
         // CAS 2 : AFFECTATION
         // ========================================
         else {
+            if (!Variable_Existe(nom)) {
+                printf("\nERREUR Semantique Ligne %d: Variable '%s' non declaree impossible de l'utiliser !\n", NUM_LIGNE, nom);
+                exit(1);
+            }
             CODES_LEX type_var = Get_Type_Var(nom);
 
             // CAS 2A : Affectation Tableau tab[i] <- valeur
