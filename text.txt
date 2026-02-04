@@ -1,20 +1,62 @@
-LANGAGE : C
-
+LANGAGE : JAVA
 VAR
-  nombre : ENTIER;
+  // --- Variables Globales ---
+  compteur : ENTIER;
+  pi : REEL;
+  nom : CHAINE;
+  initiale : CARACTERE;
+  estActif : BOOLEEN;
+  n : ENTIER;
   resultat : ENTIER;
+  tab : TABLEAU[5] DE ENTIER;
 
-FONCTION factorielle(n : ENTIER) : ENTIER
+// --- Fonction Recursive (Test Recursivite + Retour) ---
+FONCTION factorielle(k : ENTIER) : ENTIER
 DEBUT
-  SI n <= 1 ALORS
-    RETOURNER 1;
+  SI k <= 1 ALORS
+     RETOURNER 1;
   SINON
-    RETOURNER n * factorielle(n - 1);
+     RETOURNER k * factorielle(k - 1);
   FINSI
 FIN
 
+// --- Programme Principal ---
 DEBUT
-  AFFICHER(5);
-  resultat <- factorielle(5);
-  AFFICHER(resultat);
+  // 1. Test Affectation Types
+  pi <- 3.14;
+  nom <- "Test_Complet";
+  initiale <- 'Z';
+  estActif <- VRAI;
+
+  AFFICHER("--- DEBUT DU TEST ---");
+  AFFICHER(nom);
+  AFFICHER(initiale);
+
+  // 2. Test Boucle POUR et Tableaux
+  AFFICHER("Remplissage Tableau :");
+  POUR compteur DE 0 A 4 FAIRE
+     tab[compteur] <- compteur * 10;
+     AFFICHER(tab[compteur]);
+  FINPOUR;
+
+  // 3. Test Lecture et Logique
+  AFFICHER("Entrez un nombre petit (ex: 5) :");
+  LIRE(n);
+
+  // Test Logique complexe (ET / OU)
+  SI (n > 0 ET n < 10) OU estActif == VRAI ALORS
+     // 4. Test Boucle TANTQUE
+     AFFICHER("Calcul Factorielle :");
+     resultat <- factorielle(n);
+     AFFICHER(resultat);
+  SINON
+     AFFICHER("Nombre hors limites");
+  FINSI;
+
+  // 5. Test Arithmétique Mixte
+  pi <- pi + n;
+  AFFICHER("Resultat Reel :");
+  AFFICHER(pi);
+
+  AFFICHER("--- FIN DU TEST ---");
 FIN
